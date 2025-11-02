@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova AI: Your Personal Misery-as-a-Service</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background-color: #1e1e1e;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+            width: 90%;
+            max-width: 500px;
+        }
+        h1, h2 {
+            color: #ffffff;
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+        input, button {
+            width: 100%;
+            padding: 0.8rem;
+            margin-bottom: 1rem;
+            border-radius: 4px;
+            border: 1px solid #333;
+            background-color: #2a2a2a;
+            color: #e0e0e0;
+            font-size: 1rem;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #03dac6;
+            color: #121212;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #3700b3;
+        }
+        .hidden {
+            display: none;
+        }
+        .response-box {
+            background-color: #2a2a2a;
+            border: 1px solid #444;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-top: 1rem;
+            min-height: 50px;
+            white-space: pre-wrap;
+        }
+        .history-item {
+            border-bottom: 1px solid #333;
+            padding: 0.5rem 0;
+        }
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        .error {
+            color: #cf6679;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Login/Signup Form -->
+        <div id="auth-section">
+            <h1>Nova AI</h1>
+            <p style="text-align:center; color: #aaa;">Login or Sign Up to Begin Your Therapy</p>
+            <input type="email" id="email" placeholder="Your pathetic email" required>
+            <input type="password" id="password" placeholder="A password you'll forget" required>
+            <button onclick="signup()">Sign Up</button>
+            <button onclick="login()">Log In</button>
+            <div id="auth-message" class="response-box"></div>
+        </div>
+
+        <!-- Main Application -->
+        <div id="app-section" class="hidden">
+            <h2>What's your problem?</h2>
+            <input type="text" id="problem-input" placeholder="e.g., My code is broken, I am sad.">
+            <button onclick="generateJoke()">Generate Joke</button>
+            <div id="joke-display" class="response-box">Your joke will appear here, assuming the server cooperates.</div>
+            
+            <h2>Your Hall of Shame</h2>
+            <button onclick="loadHistory()">Refresh History</button>
+            <div id="history-display" class="response-box">Your past problems will be listed here.</div>
+            
+            <button onclick="logout()" style="background-color:#cf6679; margin-top:1rem;">Log Out</button>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000';
+        let authToken = localStorage.getItem('authToken');
+
+        // Check if user is already logged in
+        if (authToken) {
+            showApp();
+        }
+
+        async function signup() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const messageBox = document.getElementById('auth-message');
+            
+            try {
+                const response = await fetch(`${API_URL}/signup`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await response.json();
+                messageBox.innerText = data.detail || data.message || "Success. Now try logging in.";
+            } catch (error) {
+                messageBox.innerText = `Error: ${error.message}`;
+            }
+        }
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const messageBox = document.getElementById('auth-message');
+            
+            try {
+                const response = await fetch(`${API_URL}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                if (!response.ok) throw new Error('Login failed');
+                const data = await response.json();
+                authToken = data.access_token;
+                localStorage.setItem('authToken', authToken);
+                showApp();
+            } catch (error) {
+                messageBox.innerText = `Error: ${error.message}`;
+            }
+        }
+
+        function showApp() {
+            document.getElementById('auth-section').classList.add('hidden');
+            document.getElementById('app-section').classList.remove('hidden');
+            loadHistory(); // Load history on login
+        }
+
+        function logout() {
+            localStorage.removeItem('authToken');
+            authToken = null;
+            document.getElementById('app-section').classList.add('hidden');
+            document.getElementById('auth-section').classList.remove('hidden');
+            document.getElementById('email').value = '';
+            document.getElementById('password').value = '';
+        }
+
+        async function generateJoke() {
+            const problem = document.getElementById('problem-input').value;
+            const jokeBox = document.getElementById('joke-display');
+            if (!problem) {
+                jokeBox.innerText = "You have to provide a problem, you can't just stare at the button.";
+                return;
+            }
+            jokeBox.innerText = "Consulting the local oracle...";
+            
+            try {
+                const response = await fetch(`${API_URL}/joke`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${authToken}`
+                    },
+                    body: JSON.stringify({ problem })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.detail || 'Failed to generate joke');
+                jokeBox.innerText = data.joke;
+                document.getElementById('problem-input').value = '';
+                loadHistory(); // Refresh history after a new joke
+            } catch (error) {
+                jokeBox.innerText = `Error: ${error.message}`;
+            }
+        }
+
+        async function loadHistory() {
+            const historyBox = document.getElementById('history-display');
+            historyBox.innerText = "Fetching your past mistakes...";
+            
+            try {
+                const response = await fetch(`${API_URL}/history`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.detail || 'Failed to load history');
+                
+                const history = data.history;
+                if (history.length === 0) {
+                    historyBox.innerText = "No history yet. Go make some bad decisions.";
+                } else {
+                    historyBox.innerHTML = history.map(item => 
+                        `<div class="history-item"><strong>You:</strong> ${item.user_problem}<br><strong>Nova AI:</strong> ${item.generated_joke}</div>`
+                    ).join('');
+                }
+            } catch (error) {
+                historyBox.innerText = `Error: ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>
